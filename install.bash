@@ -55,8 +55,8 @@ elif (( cuda_major_version == 11 && cuda_minor_version >= 2 )); then
     pip install --upgrade git+https://github.com/facebookresearch/xformers.git@0bad001ddd56c080524d37c84ff58d9cd030ebfd
     pip install triton==2.0.0.dev20221202
 else
-    echo "Unsupported cuda version:$cuda_version"
-    exit 1
+    echo "No CUDA detected, installing CPU version of PyTorch"
+    pip install torch torchvision --extra-index-url https://download.pytorch.org/whl/cpu
 fi
 
 echo "Installing deps..."

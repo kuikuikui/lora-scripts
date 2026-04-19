@@ -11,8 +11,7 @@ from typing import List
 from pathlib import Path
 from typing import Optional
 
-# 使用importlib.metadata替代pkg_resources
-from importlib.metadata import distribution, PackageNotFoundError
+import pkg_resources
 
 from mikazuki.log import log
 
@@ -144,10 +143,14 @@ def is_installed(package, friendly: str = None):
             else:
                 pkg_name, pkg_version = pkg.strip(), None
 
-            try:
-                # 使用importlib.metadata替代pkg_resources
-                dist = distribution(pkg_name)
-                version = dist.version
+            spec = pkg_resources.working_set.by_key.get(pkg_name, None)
+            if spec is None:
+                spec = pkg_resources.working_set.by_key.get(pkg_name.lower(), None)
+            if spec is None:
+                spec = pkg_resources.working_set.by_key.get(pkg_name.replace('_', '-'), None)
+
+            if spec is not None:
+                version = pkg_resources.get_distribution(pkg_name).version
                 # log.debug(f'Package version found: {pkg_name} {version}')
 
                 if pkg_version is not None:
@@ -159,40 +162,13 @@ def is_installed(package, friendly: str = None):
                     if not ok:
                         log.info(f'Package wrong version: {pkg_name} {version} required {pkg_version}')
                         return False
-            except PackageNotFoundError:
-                # 尝试不同的包名格式
-                try:
-                    dist = distribution(pkg_name.lower())
-                    version = dist.version
-                    if pkg_version is not None:
-                        if '>=' in pkg:
-                            ok = version >= pkg_version
-                        else:
-                            ok = version == pkg_version
-
-                        if not ok:
-                            log.info(f'Package wrong version: {pkg_name} {version} required {pkg_version}')
-                            return False
-                except PackageNotFoundError:
-                    try:
-                        dist = distribution(pkg_name.replace('_', '-'))
-                        version = dist.version
-                        if pkg_version is not None:
-                            if '>=' in pkg:
-                                ok = version >= pkg_version
-                            else:
-                                ok = version == pkg_version
-
-                            if not ok:
-                                log.info(f'Package wrong version: {pkg_name} {version} required {pkg_version}')
-                                return False
-                    except PackageNotFoundError:
-                        log.warning(f'Package version not found: {pkg_name}')
-                        return False
+            else:
+                log.warning(f'Package version not found: {pkg_name}')
+                return False
 
         return True
-    except Exception as e:
-        log.warning(f'Error checking package: {e}')
+    except ModuleNotFoundError:
+        log.warning(f'Package not installed: {pkgs}')
         return False
 
 
